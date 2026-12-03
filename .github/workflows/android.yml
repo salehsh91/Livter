@@ -15,18 +15,15 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # دریافت سورس پروژه
       - name: Checkout Livter
         uses: actions/checkout@v4
 
-      # نصب Java
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      # پیدا کردن sdkmanager
       - name: Locate Android SDK
         shell: bash
         run: |
@@ -41,8 +38,7 @@ jobs:
             -type f -name sdkmanager -print -quit)
 
           if [ -z "$SDKMANAGER" ]; then
-            echo "sdkmanager not found in $SDK_ROOT"
-            find "$SDK_ROOT" -name sdkmanager -print
+            echo "sdkmanager not found!"
             exit 1
           fi
 
@@ -51,10 +47,11 @@ jobs:
           echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
           echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
 
-      # نصب وابستگی‌های اندروید
       - name: Install Android SDK packages
         shell: bash
         run: |
+          set +o pipefail
+
           yes | sdkmanager --install \
             "platform-tools" \
             "platforms;android-35" \
@@ -62,7 +59,6 @@ jobs:
             "ndk;28.2.13676358" \
             "cmake;3.22.1"
 
-      # دریافت SDL3
       - name: Download SDL3 Android project
         run: |
           git clone --depth 1 --branch release-3.2.10 \
@@ -70,7 +66,6 @@ jobs:
 
           cp -a SDL3/android-project android-project
 
-      # تنظیم پروژه Livter
       - name: Configure Livter Android project
         shell: bash
         run: |
@@ -83,7 +78,6 @@ jobs:
 
           chmod +x android-project/gradlew
 
-      # کامپایل APK
       - name: Build APK
         working-directory: android-project
         run: |
@@ -92,7 +86,6 @@ jobs:
             -PBUILD_WITH_CMAKE \
             --stacktrace
 
-      # بررسی خروجی
       - name: Verify APK
         shell: bash
         run: |
@@ -105,7 +98,6 @@ jobs:
 
           ls -lh "$APK"
 
-      # آپلود APK
       - name: Upload Livter APK
         uses: actions/upload-artifact@v4
         with:
