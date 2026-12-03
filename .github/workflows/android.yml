@@ -1,3 +1,4 @@
+
 name: Build Livter Android APK
 
 on:
@@ -14,20 +15,100 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      # دریافت سورس پروژه
+      - name: Checkout Livter
         uses: actions/checkout@v4
 
+      # نصب Java
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Android SDK packages
+      # پیدا کردن sdkmanager
+      - name: Locate Android SDK
+        shell: bash
         run: |
-          sdkmanager --install \
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT}}"
+
+          if [ -z "$SDK_ROOT" ]; then
+            echo "Android SDK not found!"
+            exit 1
+          fi
+
+          SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" \
+            -type f -name sdkmanager -print -quit)
+
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager not found in $SDK_ROOT"
+            find "$SDK_ROOT" -name sdkmanager -print
+            exit 1
+          fi
+
+          echo "Found: $SDKMANAGER"
+          echo "SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+
+      # نصب وابستگی‌های اندروید
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          yes | sdkmanager --install \
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0" \
             "ndk;28.2.13676358" \
             "cmake;3.22.1"
+
+      # دریافت SDL3
+      - name: Download SDL3 Android project
+        run: |
+          git clone --depth 1 --branch release-3.2.10 \
+            https://github.com/libsdl-org/SDL.git SDL3
+
+          cp -a SDL3/android-project android-project
+
+      # تنظیم پروژه Livter
+      - name: Configure Livter Android project
+        shell: bash
+        run: |
+          cp app/src/main/cpp/AndroidManifest.xml \
+            android-project/app/src/main/AndroidManifest.xml
+
+          sed -i \
+            "s|path 'jni/CMakeLists.txt'|path '${GITHUB_WORKSPACE}/app/CMakeLists.txt'|" \
+            android-project/app/build.gradle
+
+          chmod +x android-project/gradlew
+
+      # کامپایل APK
+      - name: Build APK
+        working-directory: android-project
+        run: |
+          ./gradlew --no-daemon \
+            assembleDebug \
+            -PBUILD_WITH_CMAKE \
+            --stacktrace
+
+      # بررسی خروجی
+      - name: Verify APK
+        shell: bash
+        run: |
+          APK="android-project/app/build/outputs/apk/debug/app-debug.apk"
+
+          if [ ! -f "$APK" ]; then
+            echo "APK was not generated!"
+            exit 1
+          fi
+
+          ls -lh "$APK"
+
+      # آپلود APK
+      - name: Upload Livter APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Livter-Android-APK
+          path: android-project/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
