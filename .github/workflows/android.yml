@@ -1,9 +1,33 @@
-- name: Install Android SDK packages
-  run: |
-    yes | sdkmanager --licenses
-    sdkmanager --install \
-      "platform-tools" \
-      "platforms;android-35" \
-      "build-tools;35.0.0" \
-      "ndk;28.2.13676358" \
-      "cmake;3.22.1"
+name: Build Livter Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "ndk;28.2.13676358" \
+            "cmake;3.22.1"
