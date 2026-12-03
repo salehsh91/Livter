@@ -1,85 +1,9 @@
-
-name: Build Livter Android APK
-
-on:
-  workflow_dispatch:
-  push:
-    branches:
-      - main
-
-permissions:
-  contents: read
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout Livter
-        uses: actions/checkout@v4
-
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK packages
-        run: |
-          sdkmanager --install \
-            "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0" \
-            "ndk;28.2.13676358" \
-            "cmake;3.22.1"
-
-      - name: Download SDL3 Android project
-        run: |
-          git clone --depth 1 --branch release-3.2.10 \
-            https://github.com/libsdl-org/SDL.git SDL3
-
-          cp -a SDL3/android-project android-project
-
-      - name: Configure Livter Android project
-        shell: bash
-        run: |
-          # Install Livter Android manifest
-          cp app/src/main/cpp/AndroidManifest.xml \
-            android-project/app/src/main/AndroidManifest.xml
-
-          # Point Gradle to Livter's CMake project
-          sed -i \
-            "s|path 'jni/CMakeLists.txt'|path '${GITHUB_WORKSPACE}/app/CMakeLists.txt'|" \
-            android-project/app/build.gradle
-
-          # Ensure Gradle wrapper is executable
-          chmod +x android-project/gradlew
-
-      - name: Build APK
-        working-directory: android-project
-        run: |
-          ./gradlew --no-daemon \
-            assembleDebug \
-            -PBUILD_WITH_CMAKE \
-            --stacktrace
-
-      - name: Verify APK
-        run: |
-          APK="android-project/app/build/outputs/apk/debug/app-debug.apk"
-
-          if [ ! -f "$APK" ]; then
-            echo "APK was not generated!"
-            exit 1
-          fi
-
-          ls -lh "$APK"
-
-      - name: Upload Livter APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Livter-Android-APK
-          path: android-project/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+- name: Install Android SDK packages
+  run: |
+    yes | sdkmanager --licenses
+    sdkmanager --install \
+      "platform-tools" \
+      "platforms;android-35" \
+      "build-tools;35.0.0" \
+      "ndk;28.2.13676358" \
+      "cmake;3.22.1"
