@@ -4,7 +4,11 @@ name: Build Livter Android
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -23,7 +27,7 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install Android tools
+      - name: Install Android packages
         run: |
           sdkmanager --install \
             "platform-tools" \
@@ -32,7 +36,7 @@ jobs:
             "ndk;28.2.13676358" \
             "cmake;3.22.1"
 
-      - name: Configure and build
+      - name: Configure CMake
         run: |
           cmake -S app -B build \
             -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_LATEST_HOME/build/cmake/android.toolchain.cmake" \
@@ -40,41 +44,13 @@ jobs:
             -DANDROID_PLATFORM=android-21 \
             -DCMAKE_BUILD_TYPE=Release
 
+      - name: Build
+        run: |
           cmake --build build --parallel
 
-      - name: Prepare APK
-        run: |
-          mkdir -p apk/lib/arm64-v8a
-          cp build/libmain.so apk/lib/arm64-v8a/libmain.so
-
-          mkdir -p apk/assets
-
-      - name: Package APK
-        run: |
-          cd apk
-          zip -r ../Livter-unsigned.apk .
-
-      - name: Sign APK
-        run: |
-          keytool -genkeypair \
-            -keystore livter.keystore \
-            -storepass android \
-            -keypass android \
-            -alias livter \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Livter"
-
-          $ANDROID_HOME/build-tools/35.0.0/apksigner sign \
-            --ks livter.keystore \
-            --ks-pass pass:android \
-            --key-pass pass:android \
-            --out Livter.apk \
-            Livter-unsigned.apk
-
-      - name: Upload APK
+      - name: Upload Android library
         uses: actions/upload-artifact@v4
         with:
-          name: Livter-APK
-          path: Livter.apk
+          name: Livter-Android-arm64
+          path: build/libmain.so
+          if-no-files-found: error
