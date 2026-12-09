@@ -2,7 +2,7 @@
 #include <SDL3/SDL_main.h>
 #include "Renderer/Backends/GLES2.hpp"
 
-int main(int argc, char* argv[])
+int main(int argc, char* argv[]){
     const char* vertex_Text = R"(
 attribute vec2 position;
 attribute vec3 color;
