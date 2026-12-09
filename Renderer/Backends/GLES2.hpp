@@ -1,7 +1,7 @@
 
 #include <SDL3/SDL.h>
-#include <glad/gles2.h>
-
+#include <GLES2/gl2.h>
+#include <cstdint>
 #include <cstring>
 #include <sstream>
 #include <string>
@@ -59,12 +59,7 @@ public:
         if (!context)
             return nullptr;
 
-        if (!gladLoadGLES2(
-            (GLADloadfunc)SDL_GL_GetProcAddress))
-        {
-            Quit();
-            return nullptr;
-        }
+        
 
         Setting(false, false, false, false);
 
@@ -472,18 +467,6 @@ public:
 
     void Quit()
     {
-        if (context)
-        {
-            SDL_GL_DestroyContext(context);
-            context = nullptr;
-        }
-
-        if (window)
-        {
-            SDL_DestroyWindow(window);
-            window = nullptr;
-        }
-
-        setting = 0;
+        if (context){SDL_GL_DestroyContext(context);context = nullptr;}setting = 0;
     }
 };

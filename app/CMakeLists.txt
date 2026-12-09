@@ -1,5 +1,6 @@
 
 cmake_minimum_required(VERSION 3.22)
+
 project(LivterAndroid LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
@@ -22,11 +23,16 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(SDL3)
 
 add_library(main SHARED
-    src/main/cpp/main.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main.cpp
+)
+
+target_include_directories(main PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/..
 )
 
 target_link_libraries(main PRIVATE
     SDL3::SDL3
     GLESv2
+    android
     log
 )

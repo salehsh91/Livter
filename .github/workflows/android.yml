@@ -27,7 +27,9 @@ jobs:
       - name: Locate Android SDK
         shell: bash
         run: |
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT}}"
+          set -e
+
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 
           if [ -z "$SDK_ROOT" ]; then
             echo "Android SDK not found!"
@@ -49,11 +51,12 @@ jobs:
       - name: Install Android SDK packages
         shell: bash
         run: |
+          set -e
           set +o pipefail
 
           yes | sdkmanager --licenses || true
 
-          yes | sdkmanager --install \
+          sdkmanager --install \
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0" \
@@ -63,6 +66,8 @@ jobs:
       - name: Download SDL3 Android project
         shell: bash
         run: |
+          set -e
+
           git clone --depth 1 --branch release-3.2.10 \
             https://github.com/libsdl-org/SDL.git SDL3
 
@@ -84,59 +89,60 @@ jobs:
           gradle = Path("android-project/app/build.gradle")
           content = gradle.read_text()
 
-          # Enable both ARM architectures in Gradle
-          def fix_abi(match):
-              return (
-                  match.group(1) +
-                  "abiFilters 'armeabi-v7a', 'arm64-v8a'"
+          # Configure both ARM architectures.
+          abi_line = "abiFilters 'armeabi-v7a', 'arm64-v8a'"
+
+          if re.search(r"(?m)^\s*abiFilters\s+", content):
+              content = re.sub(
+                  r"(?m)^(\s*)abiFilters\s+.*$",
+                  lambda m: m.group(1) + abi_line,
+                  content
+              )
+          else:
+              match = re.search(r"(?m)^(\s*)defaultConfig\s*\{", content)
+
+              if not match:
+                  raise RuntimeError("defaultConfig block not found!")
+
+              indent = match.group(1) + "    "
+
+              insertion = (
+                  match.group(0) + "\n"
+                  + indent + "ndk {\n"
+                  + indent + "    " + abi_line + "\n"
+                  + indent + "}\n"
               )
 
-          content, count = re.subn(
-              r"(?m)^(\s*)abiFilters\s+['\"]arm64-v8a['\"]",
-              fix_abi,
-              content
-          )
-
-          if count == 0:
-              raise RuntimeError(
-                  "SDL ABI filter was not found. "
-                  "Cannot safely configure both architectures."
+              content = (
+                  content[:match.start()]
+                  + insertion
+                  + content[match.end():]
               )
 
-          # Verify CMake ABI configuration
-          cmake_block = re.search(
-              r"cmake\s*\{[^}]*\}",
-              content,
-              re.S
-          )
-
-          if not cmake_block:
-              raise RuntimeError("CMake configuration not found!")
-
-          if "armeabi-v7a" not in cmake_block.group():
-              raise RuntimeError(
-                  "armeabi-v7a missing from CMake configuration!"
-              )
-
-          if "arm64-v8a" not in cmake_block.group():
-              raise RuntimeError(
-                  "arm64-v8a missing from CMake configuration!"
-              )
-
-          # Point SDL Gradle project to Livter CMakeLists
+          # Point Gradle to Livter's CMakeLists.txt.
           workspace = os.environ["GITHUB_WORKSPACE"]
           cmake_path = f"{workspace}/app/CMakeLists.txt"
 
-          content, path_count = re.subn(
-              r"path\s+['\"]jni/CMakeLists.txt['\"]",
-              f"path '{cmake_path}'",
+          content, count = re.subn(
+              r"(?m)^(\s*)path\s+['\"]jni/CMakeLists\.txt['\"]",
+              lambda m: m.group(1) + f"path '{cmake_path}'",
               content
           )
 
-          if path_count != 1:
+          if count != 1:
               raise RuntimeError(
-                  f"Expected one CMake path, found {path_count}"
+                  f"Expected one SDL CMake path, found {count}"
               )
+
+          # Verify ABI configuration.
+          if "armeabi-v7a" not in content:
+              raise RuntimeError("armeabi-v7a is missing!")
+
+          if "arm64-v8a" not in content:
+              raise RuntimeError("arm64-v8a is missing!")
+
+          if cmake_path not in content:
+              raise RuntimeError("Livter CMake path was not configured!")
 
           gradle.write_text(content)
 
@@ -150,6 +156,8 @@ jobs:
       - name: Configure Android TV Manifest
         shell: bash
         run: |
+          set -e
+
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
           from pathlib import Path
@@ -168,7 +176,6 @@ jobs:
           tree = ET.parse(path)
           root = tree.getroot()
 
-          # Add or update Android TV features
           features = {
               "android.software.leanback": "true",
               "android.hardware.touchscreen": "false"
@@ -193,20 +200,12 @@ jobs:
           if app is None:
               raise RuntimeError("Application element not found!")
 
-          # TV launcher banner
-          app.set(
-              ANDROID + "banner",
-              "@drawable/tv_banner"
-          )
+          app.set(ANDROID + "banner", "@drawable/tv_banner")
 
-          # Add Leanback launcher category
           found = False
 
           for activity in list(app):
-              if activity.tag not in (
-                  "activity",
-                  "activity-alias"
-              ):
+              if activity.tag not in ("activity", "activity-alias"):
                   continue
 
               for intent in activity.findall("intent-filter"):
@@ -253,6 +252,8 @@ jobs:
       - name: Generate Android TV Banner
         shell: bash
         run: |
+          set -e
+
           python3 -m pip install Pillow
 
           mkdir -p \
@@ -311,23 +312,17 @@ jobs:
             exit 1
           fi
 
-          echo "Checking APK architectures..."
-
           unzip -Z1 "$APK" > apk_contents.txt
 
           for ABI in armeabi-v7a arm64-v8a; do
-
             for LIB in libmain.so libSDL3.so; do
-
               if ! grep -Fxq "lib/$ABI/$LIB" apk_contents.txt; then
                 echo "Missing: $ABI/$LIB"
                 exit 1
               fi
-
             done
 
             echo "$ABI: OK"
-
           done
 
           echo "Checking APK signature..."
@@ -336,6 +331,7 @@ jobs:
             verify --verbose "$APK"
 
           echo "APK information:"
+
           "$SDK_ROOT/build-tools/35.0.0/aapt" \
             dump badging "$APK" | head -20
 

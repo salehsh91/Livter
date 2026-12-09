@@ -1,4 +1,5 @@
 
+<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-feature
@@ -12,12 +13,13 @@
     <application
         android:label="Livter"
         android:hasCode="true"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar"
-        android:allowBackup="false">
+        android:allowBackup="false"
+        android:hardwareAccelerated="true"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
         <activity
             android:name="org.libsdl.app.SDLActivity"
-            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|uiMode|density|navigation"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|uiMode|density|navigation|screenLayout|layoutDirection|locale|fontScale"
             android:exported="true"
             android:screenOrientation="landscape">
 
@@ -29,4 +31,5 @@
         </activity>
 
     </application>
+
 </manifest>
