@@ -1,3 +1,4 @@
+#pragma once
 
 #include <SDL3/SDL.h>
 #include <glad/glad.h>
@@ -5,6 +6,9 @@
 #include <sstream>
 #include <string>
 #include <vector>
+#include "VBO_GL.hpp"
+#include "Shaders.hpp"
+
 
 struct Attribute
 {
@@ -39,7 +43,8 @@ public:
         return this->context;  
     }
 
-    GLuint CreateShader(const char* glsl ,const char* type = "v"){
+    GLuint CreateShader(Shaders ShaderManager ,const char* type = "v"){
+        const char* glsl = ShaderManager.GL2_1;
         auto shadertype = GL_VERTEX_SHADER;
         if (strcmp(type, "f") == 0)
         {shadertype = GL_FRAGMENT_SHADER;}
@@ -80,23 +85,14 @@ public:
         glBindBuffer(GL_ARRAY_BUFFER, VBO);
         return VBO;
     }
-    void vertice(GLuint VBO, float* vertices, size_t count)
-    {
-        glBindBuffer(GL_ARRAY_BUFFER, VBO);
-        glBufferData(
-            GL_ARRAY_BUFFER,
-            count * sizeof(float),
-            vertices,
-            GL_STATIC_DRAW
-        );
-    }
+    
 
-    void BringVBOtoShader(GLuint VBO, GLuint program, const char* vertex)
-    {
+    void Program_VBO(VBO_GL VBO,GLuint program,Shaders ShaderManager)
+    {   const char* glsl = ShaderManager.GL2_1;
         glUseProgram(program);
-        glBindBuffer(GL_ARRAY_BUFFER, VBO);
+        glBindBuffer(GL_ARRAY_BUFFER, VBO.VBO);
 
-        std::vector<Attribute> Ats = this->ReadAttributes(vertex);
+        std::vector<Attribute> Ats = this->ReadAttributes(glsl);
 
         int stride = 0;
         for (const auto& attr : Ats)

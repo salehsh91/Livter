@@ -1,3 +1,4 @@
+#pragma once
 
 #include <SDL3/SDL.h>
 #include <GLES2/gl2.h>
@@ -70,11 +71,9 @@ public:
     // Shader
     // -------------------------
 
-    GLuint CreateShader(
-        const char* glsl,
-        const char* type = "v"
-    )
+    GLuint CreateShader(Shaders ShaderManager ,const char* type = "v")
     {
+        const char* glsl = ShaderManager.GL2_1;
         if (!glsl)
             return 0;
 
@@ -197,35 +196,9 @@ public:
     // VBO
     // -------------------------
 
-    GLuint CreateVBO()
-    {
-        GLuint VBO = 0;
+    
 
-        glGenBuffers(1, &VBO);
-
-        glBindBuffer(GL_ARRAY_BUFFER, VBO);
-
-        return VBO;
-    }
-
-    void vertice(
-        GLuint VBO,
-        const float* vertices,
-        size_t count
-    )
-    {
-        if (!VBO || !vertices || count == 0)
-            return;
-
-        glBindBuffer(GL_ARRAY_BUFFER, VBO);
-
-        glBufferData(
-            GL_ARRAY_BUFFER,
-            count * sizeof(float),
-            vertices,
-            GL_STATIC_DRAW
-        );
-    }
+    
 
     // -------------------------
     // Read Attributes
@@ -286,21 +259,18 @@ public:
     // Connect VBO to Shader
     // -------------------------
 
-    void BringVBOtoShader(
-        GLuint VBO,
-        GLuint program,
-        const char* vertex
-    )
+    void Program_VBO(VBO_GL VBO,GLuint program,Shaders ShaderManager)
     {
         if (!VBO || !program || !vertex)
             return;
 
+        const char* glsl = ShaderManager.GL2_1;
         glUseProgram(program);
 
         glBindBuffer(GL_ARRAY_BUFFER, VBO);
 
         std::vector<Attribute> Ats =
-            ReadAttributes(vertex);
+            ReadAttributes(glsl);
 
         int stride = 0;
 
