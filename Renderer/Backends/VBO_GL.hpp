@@ -1,7 +1,7 @@
 #pragma once
 
 #include <iostream>
-#include <glad/glad.h>
+#include <GLES2/gl2.h>
 
 class VBO_GL{
     public:
