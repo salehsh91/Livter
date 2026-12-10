@@ -1,205 +1,452 @@
+
 #pragma once
 
 #include <SDL3/SDL.h>
-#include <glad/glad.h>
+#include <GLES2/gl2.h>
+
 #include <cstring>
 #include <sstream>
 #include <string>
 #include <vector>
-#include "VBO_GL.hpp"
+#include <cstddef>
+#include <cstdint>
+#include <iostream>
+
 #include "Shaders.hpp"
+#include "VBO_GL.hpp"
 
-
-struct Attribute
-{
-    std::string name;
-    int count;
-};
-
-class OpenGL2_1
+class OpenGLES2
 {
 public:
-    
+
     SDL_Window* window = nullptr;
     SDL_GLContext context = nullptr;
-    int setting = 0;
-    const char** vertexDATA = nullptr;
-    int CountVertexData = 0;
 
-    void Init_to_SDL()
+    int setting = 0;
+
+    // -----------------------------
+    // SDL Initialization
+    // -----------------------------
+
+    bool Init_to_SDL(
+        const char* title,
+        int width,
+        int height
+    )
     {
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
-        SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
+        if (!SDL_Init(SDL_INIT_VIDEO))
+            return false;
+
+        SDL_GL_SetAttribute(
+            SDL_GL_CONTEXT_PROFILE_MASK,
+            SDL_GL_CONTEXT_PROFILE_ES
+        );
+
+        SDL_GL_SetAttribute(
+            SDL_GL_CONTEXT_MAJOR_VERSION,
+            2
+        );
+
+        SDL_GL_SetAttribute(
+            SDL_GL_CONTEXT_MINOR_VERSION,
+            0
+        );
+
+        SDL_GL_SetAttribute(
+            SDL_GL_DEPTH_SIZE,
+            24
+        );
+
+        window = SDL_CreateWindow(
+            title,
+            width,
+            height,
+            SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE
+        );
+
+        if (!window)
+            return false;
+
+        return true;
     }
+
+    // -----------------------------
+    // Create Context
+    // -----------------------------
 
     SDL_GLContext CreateContext(SDL_Window* window)
     {
+        if (!window)
+            return nullptr;
+
         this->window = window;
-        this->context = SDL_GL_CreateContext(window);
-        if (!this->context){return nullptr;};
-        if (!gladLoadGL()){this->Quit();return nullptr;};
-        this->Setting(true, false, false, false);
-        return this->context;  
+
+        context = SDL_GL_CreateContext(window);
+
+        if (!context)
+            return nullptr;
+
+        SDL_GL_MakeCurrent(window, context);
+
+        Setting(true, false, false, false);
+
+        return context;
     }
 
-    GLuint CreateShader(Shaders ShaderManager ,const char* type = "v"){
-        const char* glsl = ShaderManager.GL2_1;
-        auto shadertype = GL_VERTEX_SHADER;
-        if (strcmp(type, "f") == 0)
-        {shadertype = GL_FRAGMENT_SHADER;}
-       
-        GLuint shader = glCreateShader(shadertype);
+    // -----------------------------
+    // Settings
+    // -----------------------------
 
-        glShaderSource(shader, 1, &glsl, nullptr);
+    void Setting(
+        bool depth,
+        bool blend,
+        bool cull,
+        bool scissor
+    )
+    {
+        setting = 0;
+
+        if (depth)
+        {
+            glEnable(GL_DEPTH_TEST);
+            setting += 1000;
+        }
+        else
+            glDisable(GL_DEPTH_TEST);
+
+        if (blend)
+        {
+            glEnable(GL_BLEND);
+
+            glBlendFunc(
+                GL_SRC_ALPHA,
+                GL_ONE_MINUS_SRC_ALPHA
+            );
+
+            setting += 100;
+        }
+        else
+            glDisable(GL_BLEND);
+
+        if (cull)
+        {
+            glEnable(GL_CULL_FACE);
+            setting += 10;
+        }
+        else
+            glDisable(GL_CULL_FACE);
+
+        if (scissor)
+        {
+            glEnable(GL_SCISSOR_TEST);
+            setting += 1;
+        }
+        else
+            glDisable(GL_SCISSOR_TEST);
+    }
+
+    // -----------------------------
+    // Viewport
+    // -----------------------------
+
+    void SetViewport(int width, int height)
+    {
+        glViewport(0, 0, width, height);
+    }
+
+    // -----------------------------
+    // Background
+    // -----------------------------
+
+    void SetBackgroundColor(
+        float r,
+        float g,
+        float b,
+        float a = 1.0f
+    )
+    {
+        glClearColor(r, g, b, a);
+    }
+
+    // -----------------------------
+    // Clear
+    // -----------------------------
+
+    void Clear()
+    {
+        GLbitfield flags = GL_COLOR_BUFFER_BIT;
+
+        if (setting >= 1000)
+            flags |= GL_DEPTH_BUFFER_BIT;
+
+        glClear(flags);
+    }
+
+    // -----------------------------
+    // Render
+    // -----------------------------
+
+    void Render()
+    {
+        if (window)
+            SDL_GL_SwapWindow(window);
+    }
+
+    // -----------------------------
+    // Create Shader
+    // -----------------------------
+
+    GLuint CreateShader(
+        Shaders ShaderManager,
+        const char* type = "v"
+    )
+    {
+        const char* glsl = ShaderManager.GLED2;
+
+        if (!glsl)
+            return 0;
+
+        GLenum shaderType = GL_VERTEX_SHADER;
+
+        if (strcmp(type, "f") == 0)
+            shaderType = GL_FRAGMENT_SHADER;
+
+        GLuint shader = glCreateShader(shaderType);
+
+        glShaderSource(
+            shader,
+            1,
+            &glsl,
+            nullptr
+        );
 
         glCompileShader(shader);
-        GLint success = GL_FALSE;
-        glGetShaderiv(shader, GL_COMPILE_STATUS, &success);
 
-        if (success == GL_FALSE)
+        GLint success = 0;
+
+        glGetShaderiv(
+            shader,
+            GL_COMPILE_STATUS,
+            &success
+        );
+
+        if (!success)
         {
+            char error[1024];
+
+            glGetShaderInfoLog(
+                shader,
+                sizeof(error),
+                nullptr,
+                error
+            );
+
+            std::cout << "Shader Error:\n"
+                      << error << std::endl;
+
             glDeleteShader(shader);
+
             return 0;
         }
 
         return shader;
     }
 
-    GLuint CreateProgram(GLuint vertexshader,GLuint fragmentshader,const char* vertexData[]){
-        int count = 0;
-        while(vertexData[count] != nullptr){count++;}
+    // -----------------------------
+    // Create Program
+    // -----------------------------
+
+    GLuint CreateProgram(
+        GLuint vertexShader,
+        GLuint fragmentShader,
+        const float* vertexData
+    )
+    {
+        if (!vertexShader || !fragmentShader)
+            return 0;
+
         GLuint program = glCreateProgram();
-        glAttachShader(program,vertexshader);
-        glAttachShader(program,fragmentshader);
+
+        glAttachShader(program, vertexShader);
+        glAttachShader(program, fragmentShader);
+
         glLinkProgram(program);
-        GLint success = GL_FALSE;
-        glGetProgramiv(program, GL_LINK_STATUS, &success);
-        if(success == GL_FALSE){glDeleteProgram(program);return 0;}
+
+        GLint success = 0;
+
+        glGetProgramiv(
+            program,
+            GL_LINK_STATUS,
+            &success
+        );
+
+        if (!success)
+        {
+            char error[1024];
+
+            glGetProgramInfoLog(
+                program,
+                sizeof(error),
+                nullptr,
+                error
+            );
+
+            std::cout << "Program Error:\n"
+                      << error << std::endl;
+
+            glDeleteProgram(program);
+
+            return 0;
+        }
+
         return program;
     }
 
-    GLuint CreateVBO(){
-        GLuint VBO = 0;
-        glGenBuffers(1, &VBO);
-        glBindBuffer(GL_ARRAY_BUFFER, VBO);
-        return VBO;
+    // -----------------------------
+    // Read Attributes
+    // -----------------------------
+
+    std::vector<std::pair<std::string, int>>
+    ReadAttributes(const char* glsl)
+    {
+        std::vector<std::pair<std::string, int>> attributes;
+
+        if (!glsl)
+            return attributes;
+
+        std::stringstream stream(glsl);
+        std::string line;
+
+        while (std::getline(stream, line))
+        {
+            std::stringstream words(line);
+
+            std::string keyword;
+            std::string type;
+            std::string name;
+
+            words >> keyword;
+
+            if (keyword != "attribute")
+                continue;
+
+            words >> type >> name;
+
+            if (type.empty() || name.empty())
+                continue;
+
+            if (name.back() == ';')
+                name.pop_back();
+
+            int components = 0;
+
+            if (type == "float")
+                components = 1;
+            else if (type == "vec2")
+                components = 2;
+            else if (type == "vec3")
+                components = 3;
+            else if (type == "vec4")
+                components = 4;
+
+            if (components > 0)
+                attributes.push_back({name, components});
+        }
+
+        return attributes;
     }
-    
 
-    void Program_VBO(VBO_GL VBO,GLuint program,Shaders ShaderManager)
-    {   const char* glsl = ShaderManager.GL2_1;
+    // -----------------------------
+    // Program VBO
+    // -----------------------------
+
+    void Program_VBO(
+        VBO_GL& vbo,
+        GLuint program,
+        Shaders ShaderManager
+    )
+    {
+        const char* glsl = ShaderManager.GLED2;
+
+        if (!vbo.VBO || !program || !glsl)
+            return;
+
         glUseProgram(program);
-        glBindBuffer(GL_ARRAY_BUFFER, VBO.VBO);
 
-        std::vector<Attribute> Ats = this->ReadAttributes(glsl);
+        vbo.Bind();
+
+        auto attributes = ReadAttributes(glsl);
 
         int stride = 0;
-        for (const auto& attr : Ats)
-        {
-            stride += attr.count;
-        }
+
+        for (const auto& attribute : attributes)
+            stride += attribute.second;
+
+        if (stride == 0)
+            return;
 
         int offset = 0;
 
-        for (const auto& attr : Ats)
+        for (const auto& attribute : attributes)
         {
-            GLint location = glGetAttribLocation(program, attr.name.c_str());
+            GLint location = glGetAttribLocation(
+                program,
+                attribute.first.c_str()
+            );
 
-            if (location != -1)
+            if (location >= 0)
             {
+                glEnableVertexAttribArray(location);
+
                 glVertexAttribPointer(
                     location,
-                    attr.count,
+                    attribute.second,
                     GL_FLOAT,
                     GL_FALSE,
                     stride * sizeof(float),
-                    (void*)(offset * sizeof(float))
+                    reinterpret_cast<void*>(
+                        static_cast<uintptr_t>(
+                            offset * sizeof(float)
+                        )
+                    )
                 );
-
-                glEnableVertexAttribArray(location);
             }
 
-            offset += attr.count;
+            offset += attribute.second;
         }
     }
 
-    std::vector<Attribute> ReadAttributes(const char* shader)
-    {
-    std::stringstream stream(shader);
-    std::string line;
-    std::vector<Attribute> Ats;
-    while (std::getline(stream, line))
-    {
-        std::istringstream parts(line);
+    // -----------------------------
+    // Draw Triangle
+    // -----------------------------
 
-        std::string keyword;
-        std::string type;
-        std::string name;
+    void DrawTriangle(GLsizei vertexCount)
+    {
+        glDrawArrays(
+            GL_TRIANGLES,
+            0,
+            vertexCount
+        );
+    }
 
-        parts >> keyword >> type >> name;
-        if (keyword == "attribute")
+    // -----------------------------
+    // Quit
+    // -----------------------------
+
+    void Quit()
+    {
+        if (context)
         {
-            if (!name.empty() && name.back() == ';')
-                name.pop_back();
-
-            int count = 0;
-
-            if (type == "float") count = 1;
-            else if (type == "vec2") count = 2;
-            else if (type == "vec3") count = 3;
-            else if (type == "vec4") count = 4;
-
-            if (count > 0)
-                Ats.push_back({name, count});
+            SDL_GL_DestroyContext(context);
+            context = nullptr;
         }
-        
-    }
-    return Ats;
-    }
 
-    void DrawTriangle(int count){
-    glDrawArrays(GL_TRIANGLES, 0, count);
-    }
+        if (window)
+        {
+            SDL_DestroyWindow(window);
+            window = nullptr;
+        }
 
-    void SetViewport(int w,int h){
-        glViewport(0, 0, w, h);
+        SDL_Quit();
     }
-
-    void SetBackgroundColor(GLfloat R,GLfloat G,GLfloat B,GLfloat A){
-        glClearColor(R,G,B,A);
-    }
-
-    int Setting(bool DEPTH_TEST, bool BLEND, bool CULL_FACE, bool SCISSOR_TEST)
-    {
-        if (!this->context)return -1;
-        int result = 0;
-        glDisable(GL_DEPTH_TEST);
-        glDisable(GL_BLEND);
-        glDisable(GL_CULL_FACE);
-        glDisable(GL_SCISSOR_TEST);
-        if (DEPTH_TEST){glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);result += 1000;}
-        if (BLEND){glEnable(GL_BLEND);glBlendEquation(GL_FUNC_ADD);glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);result += 100;}
-        if (CULL_FACE){glEnable(GL_CULL_FACE);glCullFace(GL_BACK);glFrontFace(GL_CCW);result += 10;}
-        if (SCISSOR_TEST){glEnable(GL_SCISSOR_TEST);result += 1;}
-        this->setting = result;
-        return result;
-    }
-
-    void Clear()
-    {
-    if(this->setting >= 1000){glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);}
-    else{glClear(GL_COLOR_BUFFER_BIT);}
-    }
-
-    void Render()
-    {
-        SDL_GL_SwapWindow(this->window);
-    }
-
-    void Quit(){
-        if(this->context){SDL_GL_DestroyContext(this->context);this->context = nullptr;}
-    }
-
-    
 };
