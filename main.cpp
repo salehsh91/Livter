@@ -117,6 +117,13 @@ void main()
            if(ev.type == SDL_EVENT_QUIT){
             running = false;
            }
+           if (ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN)
+            {
+                if (ev.gbutton.button == SDL_GAMEPAD_BUTTON_BACK)
+                {
+                    running = false;
+                }
+            }
 
            if(ev.type == SDL_EVENT_WINDOW_RESIZED){
             SDL_GetWindowSize(window,&w,&h);
