@@ -10,19 +10,49 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: livter-android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
+    name: Build Android APK
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     steps:
       - name: Checkout Livter
         uses: actions/checkout@v4
+
+      - name: Check project files
+        shell: bash
+        run: |
+          set -e
+
+          FILES=(
+            "main.cpp"
+            "app/CMakeLists.txt"
+            "app/src/main/cpp/AndroidManifest.xml"
+            "Renderer/Backends/GLES2.hpp"
+            "Renderer/Backends/VBO_GL.hpp"
+            "Renderer/Backends/Shaders.hpp"
+          )
+
+          for FILE in "${FILES[@]}"; do
+            if [ ! -f "$FILE" ]; then
+              echo "::error::Missing project file: $FILE"
+              exit 1
+            fi
+          done
+
+          echo "Project files check passed."
 
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
 
       - name: Locate Android SDK
         shell: bash
@@ -32,7 +62,7 @@ jobs:
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 
           if [ -z "$SDK_ROOT" ]; then
-            echo "Android SDK not found!"
+            echo "::error::Android SDK not found."
             exit 1
           fi
 
@@ -40,7 +70,7 @@ jobs:
             -type f -name sdkmanager -print -quit)
 
           if [ -z "$SDKMANAGER" ]; then
-            echo "sdkmanager not found!"
+            echo "::error::sdkmanager not found."
             exit 1
           fi
 
@@ -63,7 +93,7 @@ jobs:
             "ndk;28.2.13676358" \
             "cmake;3.22.1"
 
-      - name: Download SDL3 Android project
+      - name: Download SDL3
         shell: bash
         run: |
           set -e
@@ -73,7 +103,7 @@ jobs:
 
           cp -a SDL3/android-project android-project
 
-      - name: Configure Livter Android project
+      - name: Configure Android project
         shell: bash
         run: |
           set -e
@@ -89,7 +119,7 @@ jobs:
           gradle = Path("android-project/app/build.gradle")
           content = gradle.read_text()
 
-          # Configure both ARM architectures.
+          # Configure ARM architectures.
           abi_line = "abiFilters 'armeabi-v7a', 'arm64-v8a'"
 
           if re.search(r"(?m)^\s*abiFilters\s+", content):
@@ -99,29 +129,15 @@ jobs:
                   content
               )
           else:
-              match = re.search(r"(?m)^(\s*)defaultConfig\s*\{", content)
-
-              if not match:
-                  raise RuntimeError("defaultConfig block not found!")
-
-              indent = match.group(1) + "    "
-
-              insertion = (
-                  match.group(0) + "\n"
-                  + indent + "ndk {\n"
-                  + indent + "    " + abi_line + "\n"
-                  + indent + "}\n"
+              raise RuntimeError(
+                  "Could not find abiFilters in SDL build.gradle"
               )
 
-              content = (
-                  content[:match.start()]
-                  + insertion
-                  + content[match.end():]
-              )
-
-          # Point Gradle to Livter's CMakeLists.txt.
-          workspace = os.environ["GITHUB_WORKSPACE"]
-          cmake_path = f"{workspace}/app/CMakeLists.txt"
+          # Point Gradle to Livter CMakeLists.txt.
+          cmake_path = (
+              os.environ["GITHUB_WORKSPACE"]
+              + "/app/CMakeLists.txt"
+          )
 
           content, count = re.subn(
               r"(?m)^(\s*)path\s+['\"]jni/CMakeLists\.txt['\"]",
@@ -131,29 +147,21 @@ jobs:
 
           if count != 1:
               raise RuntimeError(
-                  f"Expected one SDL CMake path, found {count}"
+                  f"Expected one CMake path, found {count}"
               )
 
-          # Verify ABI configuration.
           if "armeabi-v7a" not in content:
-              raise RuntimeError("armeabi-v7a is missing!")
+              raise RuntimeError("armeabi-v7a is missing")
 
           if "arm64-v8a" not in content:
-              raise RuntimeError("arm64-v8a is missing!")
-
-          if cmake_path not in content:
-              raise RuntimeError("Livter CMake path was not configured!")
+              raise RuntimeError("arm64-v8a is missing")
 
           gradle.write_text(content)
-
-          print("ARM 32-bit: enabled")
-          print("ARM 64-bit: enabled")
-          print("CMake path:", cmake_path)
+          print("Gradle configuration completed.")
           PY
 
           chmod +x android-project/gradlew
 
-      
       - name: Configure Android TV Manifest
         shell: bash
         run: |
@@ -167,10 +175,7 @@ jobs:
               "android-project/app/src/main/AndroidManifest.xml"
           )
 
-          # Remove UTF-8 BOM and whitespace before XML declaration.
-          content = path.read_text(encoding="utf-8-sig")
-          content = content.lstrip()
-
+          content = path.read_text(encoding="utf-8-sig").lstrip()
           path.write_text(content, encoding="utf-8")
 
           ANDROID = "{http://schemas.android.com/apk/res/android}"
@@ -180,11 +185,9 @@ jobs:
               "http://schemas.android.com/apk/res/android"
           )
 
-          # Parse manifest.
           tree = ET.parse(path)
           root = tree.getroot()
 
-          # Configure Android TV and touchscreen features.
           features = {
               "android.software.leanback": "true",
               "android.hardware.touchscreen": "false"
@@ -199,38 +202,22 @@ jobs:
                       break
 
               if element is None:
-                  element = ET.SubElement(
-                      root,
-                      "uses-feature"
-                  )
+                  element = ET.SubElement(root, "uses-feature")
                   element.set(ANDROID + "name", name)
 
-              element.set(
-                  ANDROID + "required",
-                  required
-              )
+              element.set(ANDROID + "required", required)
 
-          # Configure application.
           app = root.find("application")
 
           if app is None:
-              raise RuntimeError(
-                  "Application element not found!"
-              )
+              raise RuntimeError("Application element not found")
 
-          app.set(
-              ANDROID + "banner",
-              "@drawable/tv_banner"
-          )
+          app.set(ANDROID + "banner", "@drawable/tv_banner")
 
-          # Add Leanback launcher category to MAIN activity.
           found = False
 
           for activity in list(app):
-              if activity.tag not in (
-                  "activity",
-                  "activity-alias"
-              ):
+              if activity.tag not in ("activity", "activity-alias"):
                   continue
 
               for intent in activity.findall("intent-filter"):
@@ -239,10 +226,7 @@ jobs:
                       for item in intent.findall("action")
                   ]
 
-                  if (
-                      "android.intent.action.MAIN"
-                      not in actions
-                  ):
+                  if "android.intent.action.MAIN" not in actions:
                       continue
 
                   categories = [
@@ -258,80 +242,78 @@ jobs:
                       ET.SubElement(
                           intent,
                           "category",
-                          {
-                              ANDROID + "name": leanback
-                          }
+                          {ANDROID + "name": leanback}
                       )
 
                   found = True
 
           if not found:
-              raise RuntimeError(
-                  "MAIN activity not found!"
-              )
+              raise RuntimeError("MAIN activity not found")
 
-          # Save valid XML.
           tree.write(
               path,
               encoding="utf-8",
               xml_declaration=True
           )
 
-          # Verify saved XML.
           ET.parse(path)
-
-          print("Android TV Manifest configured successfully.")
-          print("Leanback: enabled")
-          print("Touchscreen: optional")
-          print("TV banner: configured")
+          print("Android TV Manifest configured.")
           PY
-
 
       - name: Generate Android TV Banner
         shell: bash
         run: |
           set -e
 
-          python3 -m pip install Pillow
-
           mkdir -p \
             android-project/app/src/main/res/drawable-nodpi
 
           python3 - <<'PY'
-          from PIL import Image, ImageDraw, ImageFont
+          import struct
+          import zlib
+          from pathlib import Path
 
-          image = Image.new(
-              "RGB",
-              (320, 180),
-              (20, 35, 55)
-          )
+          width, height = 320, 180
 
-          draw = ImageDraw.Draw(image)
-
-          try:
-              font = ImageFont.truetype(
-                  "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-                  38
+          def chunk(name, data):
+              return (
+                  struct.pack(">I", len(data))
+                  + name + data
+                  + struct.pack(">I", zlib.crc32(name + data) & 0xffffffff)
               )
-          except OSError:
-              font = ImageFont.load_default()
 
-          draw.text(
-              (28, 65),
-              "LIVTER TV",
-              font=font,
-              fill=(255, 255, 255)
+          rows = []
+
+          for y in range(height):
+              row = bytearray([0])
+
+              for x in range(width):
+                  row.extend((20, 35, 55))
+
+              rows.append(bytes(row))
+
+          raw = b"".join(rows)
+
+          png = (
+              b"\x89PNG\r\n\x1a\n"
+              + chunk(b"IHDR", struct.pack(
+                  ">2I5B", width, height, 8, 2, 0, 0, 0
+              ))
+              + chunk(b"IDAT", zlib.compress(raw))
+              + chunk(b"IEND", b"")
           )
 
-          image.save(
+          Path(
               "android-project/app/src/main/res/drawable-nodpi/tv_banner.png"
-          )
+          ).write_bytes(png)
           PY
 
       - name: Build Livter TV APK
         working-directory: android-project
         shell: bash
         run: |
+          set -e
+
           ./gradlew --no-daemon \
             clean \
             assembleDebug \
@@ -346,7 +328,7 @@ jobs:
           APK="android-project/app/build/outputs/apk/debug/app-debug.apk"
 
           if [ ! -f "$APK" ]; then
-            echo "APK was not generated!"
+            echo "::error::APK was not generated."
             exit 1
           fi
 
@@ -355,7 +337,7 @@ jobs:
           for ABI in armeabi-v7a arm64-v8a; do
             for LIB in libmain.so libSDL3.so; do
               if ! grep -Fxq "lib/$ABI/$LIB" apk_contents.txt; then
-                echo "Missing: $ABI/$LIB"
+                echo "::error::Missing $ABI/$LIB"
                 exit 1
               fi
             done
@@ -363,22 +345,18 @@ jobs:
             echo "$ABI: OK"
           done
 
-          echo "Checking APK signature..."
-
           "$SDK_ROOT/build-tools/35.0.0/apksigner" \
             verify --verbose "$APK"
-
-          echo "APK information:"
 
           "$SDK_ROOT/build-tools/35.0.0/aapt" \
             dump badging "$APK" | head -20
 
-          echo "APK size:"
           ls -lh "$APK"
 
-      - name: Upload Livter TV APK
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Livter-TV-Android-APK
           path: android-project/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 14

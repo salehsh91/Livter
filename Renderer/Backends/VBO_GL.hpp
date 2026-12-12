@@ -1,7 +1,11 @@
 #pragma once
 
 #include <iostream>
-#include <glad/glad.h>
+#ifdef __ANDROID__
+    #include <GLES2/gl2.h>
+#elif defined(_WIN32)
+    #include <glad/glad.h>
+#endif
 
 class VBO_GL{
     public:
