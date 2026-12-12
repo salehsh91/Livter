@@ -264,13 +264,13 @@ public:
     void Program_VBO(VBO_GL VBO,GLuint program,Shaders ShaderManager)
     {
         const char* glsl = ShaderManager.GL2_1;
-        if (!VBO || !program || !glsl)
+        if (!VBO.VBO || !program || !glsl)
             return;
 
         
         glUseProgram(program);
 
-        glBindBuffer(GL_ARRAY_BUFFER, VBO);
+        glBindBuffer(GL_ARRAY_BUFFER, VBO.VBO);
 
         std::vector<Attribute> Ats =
             ReadAttributes(glsl);
