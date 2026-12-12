@@ -34,6 +34,21 @@
 int main(int argc, char* argv[]){
     Shaders vertex_Text;
     vertex_Text.GL2_1 = R"(
+attribute vec3 color;
+attribute vec2 texCoord;
+
+varying vec3 vertexColor;
+varying vec2 UV;
+
+void main()
+{
+    gl_Position = vec4(position, 0.0, 1.0);
+
+    vertexColor = color;
+    UV = texCoord;
+}
+    )";
+    vertex_Text.GLED2 = R"(
 attribute vec2 position;
 attribute vec3 color;
 attribute vec2 texCoord;
@@ -49,7 +64,7 @@ void main()
     UV = texCoord;
 }
     )";
-    vertex_Text.GLED2 = vertex_Text.GL2_1;
+     
 
     Shaders fragment_Text;
     fragment_Text.GL2_1 = R"(

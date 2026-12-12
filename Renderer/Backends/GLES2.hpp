@@ -75,7 +75,7 @@ public:
 
     GLuint CreateShader(Shaders ShaderManager ,const char* type = "v")
     {
-        const char* glsl = ShaderManager.GL2_1;
+        const char* glsl = ShaderManager.GLED2;
         if (!glsl)
             return 0;
 
@@ -263,7 +263,7 @@ public:
 
     void Program_VBO(VBO_GL VBO,GLuint program,Shaders ShaderManager)
     {
-        const char* glsl = ShaderManager.GL2_1;
+        const char* glsl = ShaderManager.GLES2;
         if (!VBO.VBO || !program || !glsl)
             return;
 
