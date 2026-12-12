@@ -75,7 +75,7 @@ public:
 
     GLuint CreateShader(Shaders ShaderManager ,const char* type = "v")
     {
-        const char* glsl = ShaderManager.GLED2;
+        const char* glsl = ShaderManager.GLES2;
         if (!glsl)
             return 0;
 

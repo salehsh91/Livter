@@ -48,7 +48,7 @@ void main()
     UV = texCoord;
 }
     )";
-    vertex_Text.GLED2 = R"(
+    vertex_Text.GLES2 = R"(
 attribute vec2 position;
 attribute vec3 color;
 attribute vec2 texCoord;
