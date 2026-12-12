@@ -261,10 +261,11 @@ public:
 
     void Program_VBO(VBO_GL VBO,GLuint program,Shaders ShaderManager)
     {
-        if (!VBO || !program || !vertex)
+        const char* glsl = ShaderManager.GL2_1;
+        if (!VBO || !program || !glsl)
             return;
 
-        const char* glsl = ShaderManager.GL2_1;
+        
         glUseProgram(program);
 
         glBindBuffer(GL_ARRAY_BUFFER, VBO);
