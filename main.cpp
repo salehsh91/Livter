@@ -75,7 +75,7 @@ void main()
     gl_FragColor = vec4(vertexColor, 1.0);
 }
     )";
-    fragment_Text.GLED2 = R"(
+    fragment_Text.GLES2 = R"(
 precision mediump float;
 
 varying vec3 vertexColor;
