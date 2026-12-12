@@ -8,6 +8,8 @@
 #include <string>
 #include <vector>
 #include <cstddef>
+#include "VBO_GL.hpp"
+#include "Shaders.hpp"
 
 struct Attribute
 {
