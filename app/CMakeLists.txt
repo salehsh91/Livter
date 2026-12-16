@@ -27,6 +27,7 @@ add_library(main SHARED
 )
 
 target_include_directories(main PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../include
     ${CMAKE_CURRENT_SOURCE_DIR}/..
 )
 
