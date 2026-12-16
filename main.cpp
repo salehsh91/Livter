@@ -31,9 +31,6 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include "matrix.hpp"
-#define TINYOBJLOADER_IMPLEMENTATION
-#include "ModelLoader/OBJ.hpp"
-
 
 
 
@@ -112,25 +109,69 @@ void main()
     GLuint fragment = renderer.CreateShader(fragment_Text,"f");
     const char* vertexData[] = {"position","color","texCoord",nullptr};
     GLuint program = renderer.CreateProgram(vertex,fragment,vertexData);
-    OBJLoader model;
+    VBO_GL VBO1;
+    VBO_GL VBO2;
+    float vertices[] = {
+        // Front (Z+)
+        -0.5f,-0.5f, 0.5f,  1,0,0,  0,0,
+        0.5f,-0.5f, 0.5f,  1,0,0,  1,0,
+        0.5f, 0.5f, 0.5f,  1,0,0,  1,1,
 
-if (!model.Load("Models/cube.obj"))
-{
-    SDL_Log("OBJ loading failed!");
-    return -1;
-}
+        -0.5f,-0.5f, 0.5f,  1,0,0,  0,0,
+        0.5f, 0.5f, 0.5f,  1,0,0,  1,1,
+        -0.5f, 0.5f, 0.5f,  1,0,0,  0,1,
 
-SDL_Log("Vertices: %u", (unsigned int)model.GetVertexCount());
-SDL_Log("Triangles: %u", (unsigned int)model.GetTriangleCount());
+        // Back (Z-)
+        -0.5f,-0.5f,-0.5f,  0,1,0,  0,0,
+        -0.5f, 0.5f,-0.5f,  0,1,0,  0,1,
+        0.5f, 0.5f,-0.5f,  0,1,0,  1,1,
 
-VBO_GL VBO1;
+        -0.5f,-0.5f,-0.5f,  0,1,0,  0,0,
+        0.5f, 0.5f,-0.5f,  0,1,0,  1,1,
+        0.5f,-0.5f,-0.5f,  0,1,0,  1,0,
 
-VBO1.vertices = model.vertices.data();
-VBO1.count = model.GetVertexCount();
-VBO1.ras = 8;
+        // Top (Y+)
+        -0.5f,0.5f,-0.5f,  0,0,1,  0,0,
+        -0.5f,0.5f, 0.5f,  0,0,1,  0,1,
+        0.5f,0.5f, 0.5f,  0,0,1,  1,1,
 
-VBO1.CreateVBO();
-VBO1.Add_Data();
+        -0.5f,0.5f,-0.5f,  0,0,1,  0,0,
+        0.5f,0.5f, 0.5f,  0,0,1,  1,1,
+        0.5f,0.5f,-0.5f,  0,0,1,  1,0,
+
+        // Bottom (Y-)
+        -0.5f,-0.5f,-0.5f,  1,1,0,  0,0,
+        0.5f,-0.5f, 0.5f,  1,1,0,  1,1,
+        -0.5f,-0.5f, 0.5f,  1,1,0,  0,1,
+
+        -0.5f,-0.5f,-0.5f,  1,1,0,  0,0,
+        0.5f,-0.5f,-0.5f,  1,1,0,  1,0,
+        0.5f,-0.5f, 0.5f,  1,1,0,  1,1,
+
+        // Right (X+)
+        0.5f,-0.5f,-0.5f,  1,0,1,  0,0,
+        0.5f, 0.5f,-0.5f,  1,0,1,  0,1,
+        0.5f, 0.5f, 0.5f,  1,0,1,  1,1,
+
+        0.5f,-0.5f,-0.5f,  1,0,1,  0,0,
+        0.5f, 0.5f, 0.5f,  1,0,1,  1,1,
+        0.5f,-0.5f, 0.5f,  1,0,1,  1,0,
+
+        // Left (X-)
+        -0.5f,-0.5f,-0.5f,  0,1,1,  0,0,
+        -0.5f,-0.5f, 0.5f,  0,1,1,  1,0,
+        -0.5f, 0.5f, 0.5f,  0,1,1,  1,1,
+
+        -0.5f,-0.5f,-0.5f,  0,1,1,  0,0,
+        -0.5f, 0.5f, 0.5f,  0,1,1,  1,1,
+        -0.5f, 0.5f,-0.5f,  0,1,1,  0,1
+    };
+    size_t count = (sizeof(vertices) / sizeof(vertices[0])) / 8;
+    VBO1.vertices = vertices;
+    VBO1.count = count;
+    VBO1.ras = 8;
+    VBO1.CreateVBO();
+    VBO1.Add_Data();
     Camera cam;
     Model Model_1;
     Model_1.SetModel(glm::vec3(0.0f, 0.0f, -5.0f),glm::vec3(45.0f, 45.0f, 1.0f),glm::vec3(1.0f));
@@ -158,7 +199,6 @@ VBO1.Add_Data();
     float y = 1.0f;
     float z = 1.0f;
     float angle[3] = {0.0f,0.0f,0.0f};
-    float tx = 0.0f;
     while(running){
         SDL_Event ev;
         while (SDL_PollEvent(&ev))
@@ -172,6 +212,35 @@ VBO1.Add_Data();
             renderer.SetViewport(w,h);
             cam.SetProjection(w,h);
            }
+
+           if (ev.type == SDL_EVENT_KEY_DOWN)
+            {
+                if (ev.key.key == SDLK_RETURN)
+                {
+                    x+=0.2f;
+                }
+                else if (ev.key.key == SDLK_ESCAPE)
+                {
+                    running = false;
+                }
+                else if (ev.key.key == SDLK_UP)
+                {
+                    angle[1] += 5.0f;
+                }
+                else if (ev.key.key == SDLK_DOWN)
+                {
+                    running = false;
+
+                }
+                else if (ev.key.key == SDLK_LEFT)
+                {
+                    angle[0] += 5.0f;
+                }
+                else if (ev.key.key == SDLK_RIGHT)
+                {
+                    angle[2] += 5.0f;
+                }
+            }
            
         }
 
@@ -218,18 +287,11 @@ VBO1.Add_Data();
 
 
 
-
-        if(keys[SDL_SCANCODE_Y] && keys[SDL_SCANCODE_5]){
-            tx+= 1.0f;
-        }else if(keys[SDL_SCANCODE_Y] && keys[SDL_SCANCODE_6]){
-            tx-= 1.0f;
-        }
         
 
 
 
         Model_1.ResetModel();
-        Model_1.SetModel_translate(glm::vec3(0,tx,0));
         Model_1.SetModel_scale(glm::vec3(x,y,z));
         Model_1.SetModel_rotate(glm::vec3(angle[0],angle[1],angle[2]));
         Model_1.UpdateModel();
