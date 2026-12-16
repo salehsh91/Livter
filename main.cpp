@@ -27,44 +27,56 @@
 #endif
 #include <SDL3/SDL.h>
 #include "Renderer/Backends/Shaders.hpp"
-#include "Renderer/Backends/VBO_GL.hpp"
+#include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/type_ptr.hpp>
+#include "matrix.hpp"
+#define TINYOBJLOADER_IMPLEMENTATION
+#include "ModelLoader/OBJ.hpp"
+
 
 
 
 int main(int argc, char* argv[]){
     Shaders vertex_Text;
     vertex_Text.GL2_1 = R"(
+attribute vec3 position;
 attribute vec3 color;
 attribute vec2 texCoord;
+
+uniform mat4 MVP;
 
 varying vec3 vertexColor;
 varying vec2 UV;
 
 void main()
 {
-    gl_Position = vec4(position, 0.0, 1.0);
+    gl_Position = MVP * vec4(position, 1.0);
 
     vertexColor = color;
     UV = texCoord;
 }
     )";
     vertex_Text.GLES2 = R"(
-attribute vec2 position;
+precision mediump float;
+
+attribute vec3 position;
 attribute vec3 color;
 attribute vec2 texCoord;
+
+uniform mat4 MVP;
 
 varying vec3 vertexColor;
 varying vec2 UV;
 
 void main()
 {
-    gl_Position = vec4(position, 0.0, 1.0);
+    gl_Position = MVP * vec4(position, 1.0);
 
     vertexColor = color;
     UV = texCoord;
 }
     )";
-     
 
     Shaders fragment_Text;
     fragment_Text.GL2_1 = R"(
@@ -100,32 +112,53 @@ void main()
     GLuint fragment = renderer.CreateShader(fragment_Text,"f");
     const char* vertexData[] = {"position","color","texCoord",nullptr};
     GLuint program = renderer.CreateProgram(vertex,fragment,vertexData);
-    VBO_GL VBO1;
-    VBO_GL VBO2;
-    float vertices[] = {
-    -0.75f,  0.6f,  1, 0, 0,  0, 1,
-    -0.95f, -0.4f,  0, 1, 0,  0, 0,
-    -0.35f, -0.4f,  0, 0, 1,  1, 0
-};
-    size_t count = sizeof(vertices) / sizeof(vertices[0]);
-    float vertices2[] = {
-     0.75f,  0.6f,  1, 1, 0,  0, 1,
-     0.35f, -0.4f,  0, 1, 1,  0, 0,
-     0.95f, -0.4f,  1, 0, 1,  1, 0
-};
-    size_t count2 = sizeof(vertices2) / sizeof(vertices2[0]);
-    VBO1.vertices = vertices;
-    VBO1.count = count;
-    VBO2.vertices = vertices2;
-    VBO2.count = count2;
-    VBO1.CreateVBO();
-    VBO2.CreateVBO();
-    VBO1.Add_Data();
-    VBO2.Add_Data();
-    // renderer.Program_VBO(VBO1, program,vertex_Text);
-    // renderer.Program_VBO(VBO2, program,vertex_Text);
+    OBJLoader model;
+
+if (!model.Load("Models/cube.obj"))
+{
+    SDL_Log("OBJ loading failed!");
+    return -1;
+}
+
+SDL_Log("Vertices: %u", (unsigned int)model.GetVertexCount());
+SDL_Log("Triangles: %u", (unsigned int)model.GetTriangleCount());
+
+VBO_GL VBO1;
+
+VBO1.vertices = model.vertices.data();
+VBO1.count = model.GetVertexCount();
+VBO1.ras = 8;
+
+VBO1.CreateVBO();
+VBO1.Add_Data();
+    Camera cam;
+    Model Model_1;
+    Model_1.SetModel(glm::vec3(0.0f, 0.0f, -5.0f),glm::vec3(45.0f, 45.0f, 1.0f),glm::vec3(1.0f));
+    Model_1.UpdateModel();
+    cam.SetProjection(w,h);
+    cam.SetView();
+    // glm::mat4 View = glm::lookAt(
+    //     glm::vec3(0.0f, 0.0f, 5.0f),  // Camera Position
+    //     glm::vec3(0.0f, 0.0f, 0.0f),  // Target
+    //     glm::vec3(0.0f, 1.0f, 0.0f)   // Up
+    // );
+
+    // glm::mat4 Projection = glm::perspective(
+    //     glm::radians(60.0f),
+    //     (float)w / (float)h,
+    //     0.1f,
+    //     100.0f
+    // );
+    glm::mat4 MVP = cam.GetMVP(Model_1);
+    GLint location = renderer.GetLocationUniform(program,"MVP");
+    renderer.MatrixToGPU(program,location,MVP);
     renderer.SetBackgroundColor(0.0f,0.0f,0.1f,1.0f);
     bool running = true;
+    float x = 1.0f;
+    float y = 1.0f;
+    float z = 1.0f;
+    float angle[3] = {0.0f,0.0f,0.0f};
+    float tx = 0.0f;
     while(running){
         SDL_Event ev;
         while (SDL_PollEvent(&ev))
@@ -133,42 +166,86 @@ void main()
            if(ev.type == SDL_EVENT_QUIT){
             running = false;
            }
-           if (ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN)
-            {
-                if (ev.gbutton.button == SDL_GAMEPAD_BUTTON_BACK)
-                {
-                    running = false;
-                }
-            }
 
            if(ev.type == SDL_EVENT_WINDOW_RESIZED){
             SDL_GetWindowSize(window,&w,&h);
             renderer.SetViewport(w,h);
+            cam.SetProjection(w,h);
            }
            
-
         }
 
+        const bool* keys = SDL_GetKeyboardState(nullptr);
 
-
-        for (size_t i = 0; i < VBO1.count; i+=7)
+        if (keys[SDL_SCANCODE_X] && keys[SDL_SCANCODE_1])
         {
-            
-            VBO1.vertices[i] += 0.0001f;
-            VBO1.vertices[i+1] += 0.00005f;
-
+            x += 0.1f;
+        }else if(keys[SDL_SCANCODE_X] && keys[SDL_SCANCODE_2]){
+            x -= 0.1f;
         }
-        VBO1.Bind();
-        VBO1.Add_Data();
+
+        if (keys[SDL_SCANCODE_Y] && keys[SDL_SCANCODE_1])
+        {
+            y += 0.1f;
+        }else if(keys[SDL_SCANCODE_Y] && keys[SDL_SCANCODE_2]){
+            y -= 0.1f;
+        }
+
+        if (keys[SDL_SCANCODE_Z] && keys[SDL_SCANCODE_1])
+        {
+            z += 0.1f;
+        }else if(keys[SDL_SCANCODE_Z] && keys[SDL_SCANCODE_2]){
+            z -= 0.1f;
+        }
+
+        if(keys[SDL_SCANCODE_X] && keys[SDL_SCANCODE_3]){
+            angle[0]+= 0.05f;
+        }else if(keys[SDL_SCANCODE_X] && keys[SDL_SCANCODE_4]){
+            angle[0]-= 0.05f;
+        }
+
+        if(keys[SDL_SCANCODE_Y] && keys[SDL_SCANCODE_3]){
+            angle[1]+= 0.05;
+        }else if(keys[SDL_SCANCODE_Y] && keys[SDL_SCANCODE_4]){
+            angle[1]-= 0.05f;
+        }
+
+        if(keys[SDL_SCANCODE_Z] && keys[SDL_SCANCODE_3]){
+            angle[2]+= 0.05f;
+        }else if(keys[SDL_SCANCODE_Z] && keys[SDL_SCANCODE_4]){
+            angle[2]-= 0.05f;
+        }
+
+
+
+
+        if(keys[SDL_SCANCODE_Y] && keys[SDL_SCANCODE_5]){
+            tx+= 1.0f;
+        }else if(keys[SDL_SCANCODE_Y] && keys[SDL_SCANCODE_6]){
+            tx-= 1.0f;
+        }
+        
+
+
+
+        Model_1.ResetModel();
+        Model_1.SetModel_translate(glm::vec3(0,tx,0));
+        Model_1.SetModel_scale(glm::vec3(x,y,z));
+        Model_1.SetModel_rotate(glm::vec3(angle[0],angle[1],angle[2]));
+        Model_1.UpdateModel();
+        glm::mat4 MVP = cam.GetMVP(Model_1);
+        renderer.MatrixToGPU(program,location,MVP);
+
+
+
+
+
         renderer.Clear();
 
         VBO1.Bind();
         renderer.Program_VBO(VBO1, program, vertex_Text);
-        renderer.DrawTriangle(VBO1.count / 7);
+        renderer.DrawTriangle(VBO1.count);
 
-        VBO2.Bind();
-        renderer.Program_VBO(VBO2, program, vertex_Text);
-        renderer.DrawTriangle(VBO2.count / 7);
 
         renderer.Render();
         SDL_Delay(16);

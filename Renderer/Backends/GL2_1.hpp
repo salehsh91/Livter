@@ -8,6 +8,9 @@
 #include <vector>
 #include "VBO_GL.hpp"
 #include "Shaders.hpp"
+#include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/type_ptr.hpp>
 
 
 struct Attribute
@@ -42,6 +45,7 @@ public:
         this->Setting(true, false, false, false);
         return this->context;  
     }
+
 
     GLuint CreateShader(Shaders ShaderManager ,const char* type = "v"){
         const char* glsl = ShaderManager.GL2_1;
@@ -122,6 +126,14 @@ public:
 
             offset += attr.count;
         }
+    }
+
+    GLint GetLocationUniform(GLuint program, const char* UniformName){
+        return glGetUniformLocation(program, UniformName);
+    }
+    void MatrixToGPU(GLuint program, GLint location,const glm::mat4& matrix){
+        glUseProgram(program);
+        glUniformMatrix4fv(location,1,GL_FALSE,glm::value_ptr(matrix));
     }
 
     std::vector<Attribute> ReadAttributes(const char* shader)

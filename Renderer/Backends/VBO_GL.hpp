@@ -12,6 +12,7 @@ class VBO_GL{
         GLuint VBO = 0;
         float* vertices;
         size_t count;
+        int ras = 8;
 
         void CreateVBO()
         {
@@ -24,7 +25,7 @@ class VBO_GL{
             this->Bind();
             glBufferData(
                 GL_ARRAY_BUFFER,
-                this->count * sizeof(float),
+                this->count * this->ras * sizeof(float),
                 this->vertices,
                 GL_STATIC_DRAW
             );
