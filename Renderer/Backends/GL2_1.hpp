@@ -70,17 +70,23 @@ public:
         return shader;
     }
 
-    GLuint CreateProgram(GLuint vertexshader,GLuint fragmentshader,const char* vertexData[]){
+    void CreateShaders(Program& program){
+        program.vertex.shader = this->CreateShader(program.vertex,"v");
+        program.fragment.shader = this->CreateShader(program.fragment,"f");
+    }
+
+    void CreateProgram(Program& programClass,const char* vertexData[]){
         int count = 0;
         while(vertexData[count] != nullptr){count++;}
         GLuint program = glCreateProgram();
-        glAttachShader(program,vertexshader);
-        glAttachShader(program,fragmentshader);
+        glAttachShader(program,programClass.vertex.shader);
+        glAttachShader(program,programClass.fragment.shader);
         glLinkProgram(program);
         GLint success = GL_FALSE;
         glGetProgramiv(program, GL_LINK_STATUS, &success);
-        if(success == GL_FALSE){glDeleteProgram(program);return 0;}
-        return program;
+        if(success == GL_FALSE){glDeleteProgram(program);return;}
+        else{programClass.program = program;}
+        
     }
 
     GLuint CreateVBO(){
@@ -91,9 +97,9 @@ public:
     }
     
 
-    void Program_VBO(VBO_GL VBO,GLuint program,Shaders ShaderManager)
-    {   const char* glsl = ShaderManager.GL2_1;
-        glUseProgram(program);
+    void Program_VBO(VBO_GL VBO,Program program)
+    {   const char* glsl = program.vertex.GL2_1;
+        glUseProgram(program.program);
         glBindBuffer(GL_ARRAY_BUFFER, VBO.VBO);
 
         std::vector<Attribute> Ats = this->ReadAttributes(glsl);
@@ -108,7 +114,7 @@ public:
 
         for (const auto& attr : Ats)
         {
-            GLint location = glGetAttribLocation(program, attr.name.c_str());
+            GLint location = glGetAttribLocation(program.program, attr.name.c_str());
 
             if (location != -1)
             {
@@ -128,11 +134,11 @@ public:
         }
     }
 
-    GLint GetLocationUniform(GLuint program, const char* UniformName){
-        return glGetUniformLocation(program, UniformName);
+    GLint GetLocationUniform(Program program, const char* UniformName){
+        return glGetUniformLocation(program.program, UniformName);
     }
-    void MatrixToGPU(GLuint program, GLint location,const glm::mat4& matrix){
-        glUseProgram(program);
+    void MatrixToGPU(Program program, GLint location,const glm::mat4& matrix){
+        glUseProgram(program.program);
         glUniformMatrix4fv(location,1,GL_FALSE,glm::value_ptr(matrix));
     }
 
@@ -195,6 +201,7 @@ public:
         if (CULL_FACE){glEnable(GL_CULL_FACE);glCullFace(GL_BACK);glFrontFace(GL_CCW);result += 10;}
         if (SCISSOR_TEST){glEnable(GL_SCISSOR_TEST);result += 1;}
         this->setting = result;
+        glEnable(GL_MULTISAMPLE);
         return result;
     }
 

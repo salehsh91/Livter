@@ -67,7 +67,7 @@ public:
 
         
 
-        Setting(false, false, false, false);
+        Setting(true, false, false, false);
 
         return context;
     }
@@ -135,13 +135,17 @@ public:
         return shader;
     }
 
+    void CreateShaders(Program& program){
+        program.vertex.shader = this->CreateShader(program.vertex,"v");
+        program.fragment.shader = this->CreateShader(program.fragment,"f");
+    }
+
     // -------------------------
     // Program
     // -------------------------
 
-    GLuint CreateProgram(
-        GLuint vertexshader,
-        GLuint fragmentshader,
+    void CreateProgram(
+        Program& programClass,
         const char* vertexData[] = nullptr
     )
     {
@@ -194,7 +198,7 @@ public:
             return 0;
         }
 
-        return program;
+        programClass.program = program;
     }
 
     // -------------------------
@@ -264,14 +268,14 @@ public:
     // Connect VBO to Shader
     // -------------------------
 
-    void Program_VBO(VBO_GL VBO,GLuint program,Shaders ShaderManager)
+    void Program_VBO(VBO_GL VBO,Program& program)
     {
-        const char* glsl = ShaderManager.GLES2;
-        if (!VBO.VBO || !program || !glsl)
+        const char* glsl = program.vertex.GLES2;
+        if (!VBO.VBO || !program.program || !glsl)
             return;
 
         
-        glUseProgram(program);
+        glUseProgram(program.program);
 
         glBindBuffer(GL_ARRAY_BUFFER, VBO.VBO);
 
@@ -288,7 +292,7 @@ public:
         for (const auto& attr : Ats)
         {
             GLint location = glGetAttribLocation(
-                program,
+                program.program,
                 attr.name.c_str()
             );
 
@@ -314,12 +318,12 @@ public:
         }
     }
 
-    GLint GetLocationUniform(GLuint program, const char* UniformName){
-        return glGetUniformLocation(program, UniformName);
+    GLint GetLocationUniform(Program program, const char* UniformName){
+        return glGetUniformLocation(program.program, UniformName);
     }
-    void MatrixToGPU(GLuint program, GLint location,const glm::mat4& transform){
-        glUseProgram(program);
-        glUniformMatrix4fv(location,1,GL_FALSE,glm::value_ptr(transform));
+    void MatrixToGPU(Program program, GLint location,const glm::mat4& matrix){
+        glUseProgram(program.program);
+        glUniformMatrix4fv(location,1,GL_FALSE,glm::value_ptr(matrix));
     }
 
     // -------------------------

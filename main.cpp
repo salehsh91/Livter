@@ -35,8 +35,8 @@
 
 
 int main(int argc, char* argv[]){
-    Shaders vertex_Text;
-    vertex_Text.GL2_1 = R"(
+    Program program1;
+    program1.vertex.GL2_1 = R"(
 attribute vec3 position;
 attribute vec3 color;
 attribute vec2 texCoord;
@@ -54,7 +54,7 @@ void main()
     UV = texCoord;
 }
     )";
-    vertex_Text.GLES2 = R"(
+    program1.vertex.GLES2 = R"(
 precision mediump float;
 
 attribute vec3 position;
@@ -75,8 +75,7 @@ void main()
 }
     )";
 
-    Shaders fragment_Text;
-    fragment_Text.GL2_1 = R"(
+    program1.fragment.GL2_1 = R"(
 varying vec3 vertexColor;
 varying vec2 UV;
 void main()
@@ -84,7 +83,7 @@ void main()
     gl_FragColor = vec4(vertexColor, 1.0);
 }
     )";
-    fragment_Text.GLES2 = R"(
+    program1.fragment.GLES2 = R"(
 precision mediump float;
 
 varying vec3 vertexColor;
@@ -105,10 +104,9 @@ void main()
     if (!context){SDL_Log("Context error: %s", SDL_GetError());SDL_DestroyWindow(window);SDL_Quit();return 1;}
     SDL_GetWindowSize(window,&w,&h);
     renderer.SetViewport(w,h);
-    GLuint vertex = renderer.CreateShader(vertex_Text);
-    GLuint fragment = renderer.CreateShader(fragment_Text,"f");
+    renderer.CreateShaders(program1);
     const char* vertexData[] = {"position","color","texCoord",nullptr};
-    GLuint program = renderer.CreateProgram(vertex,fragment,vertexData);
+    renderer.CreateProgram(program1,vertexData);
     VBO_GL VBO1;
     VBO_GL VBO2;
     float vertices[] = {
@@ -191,8 +189,8 @@ void main()
     //     100.0f
     // );
     glm::mat4 MVP = cam.GetMVP(Model_1);
-    GLint location = renderer.GetLocationUniform(program,"MVP");
-    renderer.MatrixToGPU(program,location,MVP);
+    GLint location = renderer.GetLocationUniform(program1,"MVP");
+    renderer.MatrixToGPU(program1,location,MVP);
     renderer.SetBackgroundColor(0.0f,0.0f,0.1f,1.0f);
     bool running = true;
     float x = 1.0f;
@@ -296,7 +294,7 @@ void main()
         Model_1.SetModel_rotate(glm::vec3(angle[0],angle[1],angle[2]));
         Model_1.UpdateModel();
         glm::mat4 MVP = cam.GetMVP(Model_1);
-        renderer.MatrixToGPU(program,location,MVP);
+        renderer.MatrixToGPU(program1,location,MVP);
 
 
 
@@ -305,7 +303,7 @@ void main()
         renderer.Clear();
 
         VBO1.Bind();
-        renderer.Program_VBO(VBO1, program, vertex_Text);
+        renderer.Program_VBO(VBO1, program1);
         renderer.DrawTriangle(VBO1.count);
 
 
@@ -316,5 +314,6 @@ void main()
 
     renderer.Quit();
     SDL_DestroyWindow(window);
+    SDL_Quit();
     return 0;
 }
